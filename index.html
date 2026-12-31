@@ -40,6 +40,17 @@ function involutePoints(g){
  }
  return pts;
 }
+function internalPoints(g){
+ const z=clamp(Math.round(g.teeth),12,240),m=g.module,alpha=clamp(g.pressure,10,35)*rad,rp=m*z/2,rb=rp*Math.cos(alpha),rt=rp-m,rr=rp+1.25*m,rStart=Math.max(rb,rt),halfPitch=Math.PI/(2*z)-g.backlash/(2*rp),invA=inv(alpha);
+ const invAt=r=>inv(Math.acos(clamp(rb/r,-1,1))),halfAt=r=>halfPitch+invAt(Math.max(rb,r))-invA,pts=[],steps=24,tipHalf=Math.max(.001,halfAt(rt));
+ for(let i=0;i<z;i++){const c=i*2*Math.PI/z,rootHalf=Math.min(Math.PI/z*.98,halfAt(rr));pts.push(polar(rr,c-Math.PI/z),polar(rr,c-rootHalf));
+  for(let j=0;j<=steps;j++){let t=j/steps,r=rr-(rr-rStart)*t;pts.push(polar(r,c-halfAt(r)));}
+  for(let j=1;j<=6;j++){let a=c-tipHalf+2*tipHalf*j/6;pts.push(polar(rt,a));}
+  for(let j=steps;j>=0;j--){let t=j/steps,r=rr-(rr-rStart)*t;pts.push(polar(r,c+halfAt(r)));}
+  pts.push(polar(rr,c+Math.PI/z));
+ }
+ return pts;
+}
 function rackPoints(g){
  const n=clamp(Math.round(g.teeth),6,240),m=g.module,p=m*Math.PI,ha=m,hf=1.25*m,top=p*.5-2*ha*Math.tan(g.pressure*rad),basew=p/2+2*hf*Math.tan(g.pressure*rad),len=n*p,pts=[[-len/2,-hf],[len/2,-hf],[len/2,0]];
  for(let i=n-1;i>=0;i--){let c=-len/2+(i+.5)*p;pts.push([c+basew/2,0],[c+top/2,ha],[c-top/2,ha],[c-basew/2,0]);}
@@ -54,8 +65,8 @@ function geom(g){
   return p;
  }
  const rp=g.module*g.teeth/2,rout=rp+1.25*g.module;
- const out=circlePts(rout,192),inner=involutePoints({...g,type:'spur',module:g.module,teeth:g.teeth,backlash:g.backlash}).map(q=>{let r=Math.hypot(q[0],q[1]),ang=Math.atan2(q[1],q[0]);return polar(2*rp-r,ang)});
- inner.reverse();const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));if(g.spokes==='holes'){for(let i=0;i<clamp(g.spokeCount,3,16);i++){let a=i*2*Math.PI/clamp(g.spokeCount,3,16),r=pitch(g)*.23;p.push(circlePts(g.spokeSize/2,48,true).map(q=>[q[0]+r*Math.cos(a),q[1]+r*Math.sin(a)]));}}return p;
+ const out=circlePts(rout,192),inner=internalPoints(g).reverse();
+ const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));if(g.spokes==='holes'){for(let i=0;i<clamp(g.spokeCount,3,16);i++){let a=i*2*Math.PI/clamp(g.spokeCount,3,16),r=pitch(g)*.23;p.push(circlePts(g.spokeSize/2,48,true).map(q=>[q[0]+r*Math.cos(a),q[1]+r*Math.sin(a)]));}}return p;
 }
 function circlePts(r,n,reverse){let p=[];for(let i=0;i<n;i++){let a=2*Math.PI*i/n;p.push([r*Math.cos(a),r*Math.sin(a)]);}return reverse?p.reverse():p}
 function centerDistance(a,b){if(a.type==='rack'||b.type==='rack')return (pitch(a)+pitch(b))/2;if(a.type==='ring'||b.type==='ring')return Math.abs(pitch(a)-pitch(b))/2;return (pitch(a)+pitch(b))/2}
