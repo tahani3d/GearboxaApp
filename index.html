@@ -69,13 +69,13 @@ function geom(g){
  const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));if(g.spokes==='holes'){for(let i=0;i<clamp(g.spokeCount,3,16);i++){let a=i*2*Math.PI/clamp(g.spokeCount,3,16),r=pitch(g)*.23;p.push(circlePts(g.spokeSize/2,48,true).map(q=>[q[0]+r*Math.cos(a),q[1]+r*Math.sin(a)]));}}return p;
 }
 function circlePts(r,n,reverse){let p=[];for(let i=0;i<n;i++){let a=2*Math.PI*i/n;p.push([r*Math.cos(a),r*Math.sin(a)]);}return reverse?p.reverse():p}
-function centerDistance(a,b){if(a.type==='rack'||b.type==='rack')return (pitch(a)+pitch(b))/2;if(a.type==='ring'||b.type==='ring')return Math.abs(pitch(a)-pitch(b))/2;return (pitch(a)+pitch(b))/2}
+function centerDistance(a,b){if(a.type==='rack'||b.type==='rack')return pitch(a.type==='rack'?b:a)/2;if(a.type==='ring'||b.type==='ring')return Math.abs(pitch(a)-pitch(b))/2;return (pitch(a)+pitch(b))/2}
 function gearPath(points){return points.map(poly=>poly.length?'M '+poly.map(p=>p[0].toFixed(4)+' '+p[1].toFixed(4)).join(' L ')+' Z':'').join(' ')}
 function el(tag,attrs){let e=document.createElementNS(NS,tag);Object.entries(attrs||{}).forEach(([k,v])=>e.setAttribute(k,v));return e}
 function current(){return gears.find(g=>g.id===selected)||gears[0]}
 function addGear(type,parentId){
  const p=gears.find(g=>g.id===parentId),id=Math.max(0,...gears.map(g=>g.id))+1,g={...defaults(),id,name:(type==='ring'?'Ring':type==='rack'?'Rack':'Gear')+' '+id,type,teeth:type==='spur'?24: type==='ring'?60:24,parent:p?p.id:null,connection:p?'mesh':'free',module:p?p.module:2};
- if(p){let d=centerDistance(p,g);g.x=p.x+d;g.y=p.y;}else{g.x=gears.length*100;g.y=100;}
+ if(p){placeChild(g);}else{g.x=gears.length*100;g.y=100;}
  gears.push(g);selected=id;render();if(p)tab('position');
 }
 function syncFields(){
@@ -105,12 +105,12 @@ function render(){
  syncFields();summary();
 }
 function renderScene(){render()}
-function placeChild(g){let p=gears.find(x=>x.id===g.parent);if(!p)return;if(g.connection==='mesh'){let d=centerDistance(p,g),a=Number(g.angle)*rad;g.x=p.x+d*Math.cos(a);g.y=p.y+d*Math.sin(a)}else if(g.connection==='axle'){g.x=p.x;g.y=p.y}}
+function placeChild(g){let p=gears.find(x=>x.id===g.parent);if(!p)return;if(g.connection==='mesh'&&g.type==='rack'&&p.type!=='rack'){g.x=p.x;g.y=p.y+pitch(p)/2;g._lastParentPhase=p.phase;}else if(g.connection==='mesh'&&p.type==='rack'&&g.type!=='rack'){g.x=p.x;g.y=p.y-pitch(g)/2;}else if(g.connection==='mesh'){let d=centerDistance(p,g),a=Number(g.angle)*rad;g.x=p.x+d*Math.cos(a);g.y=p.y+d*Math.sin(a)}else if(g.connection==='axle'){g.x=p.x;g.y=p.y}}
 function setField(k,v){
  let g=current();if(!g)return;
  if(['name','type','connection','spokes'].includes(k))g[k]=v;else g[k]=Number(v);
  if(k==='parent'){g.parent=v?Number(v):null;if(g.parent){g.connection='mesh';placeChild(g)}}
- if(k==='connection'||k==='angle')placeChild(g);
+ if(k==='connection'||k==='angle'||k==='type')placeChild(g);
  if(k==='posX')g.x=Number(v);if(k==='posY')g.y=Number(v);
  if(k==='module'&&g.parent&&g.connection==='mesh'){let p=gears.find(x=>x.id===g.parent);if(p&&p.module!==g.module){g.module=p.module;}}
  render();
@@ -123,7 +123,7 @@ function summary(){let g=current();if(!g)return;let chain=[],x=g,guard=0;while(x
  $('ratio').innerHTML='<span>Selected gear · ideal output</span><strong>'+fmt(Math.abs(ratio))+':1</strong><span>Direction: '+(dir<0?'Reverse':'Same')+' · Output '+fmt(Number($('rpm').value)*ratio)+' RPM</span>'}
 function togglePlay(){playing=!playing;$('play').textContent=playing?'Ⅱ Pause':'▶ Simulate';$('playTop').textContent=playing?'Ⅱ Pause':'▶ Simulate';if(playing){last=performance.now();raf=requestAnimationFrame(tick)}else cancelAnimationFrame(raf)}
 function tick(t){if(!playing)return;let dt=Math.min(.05,(t-last)/1000||0);last=t;let rootg=gears.find(g=>!g.parent)||gears[0];if(rootg)rootg.phase+=dt*Number($('rpm').value)*6*reverse;
- gears.forEach(g=>{if(!g.parent)return;let p=gears.find(x=>x.id===g.parent);if(!p)return;if(g.connection==='mesh'){let sign=(p.type==='ring'||g.type==='ring')?1:-1;g.phase=p.phase*(sign*p.teeth/g.teeth)}else if(g.connection==='axle')g.phase=p.phase;});
+ gears.forEach(g=>{if(!g.parent)return;let p=gears.find(x=>x.id===g.parent);if(!p)return;if(g.connection==='mesh'&&g.type==='rack'&&p.type!=='rack'){let prev=(g._lastParentPhase===undefined?p.phase:g._lastParentPhase),delta=p.phase-prev;g.x+=delta*rad*pitch(p)/2;g._lastParentPhase=p.phase;g.phase=0;}else if(g.connection==='mesh'){let sign=(p.type==='ring'||g.type==='ring')?1:-1;g.phase=p.phase*(sign*p.teeth/g.teeth)}else if(g.connection==='axle')g.phase=p.phase;});
  drawAnimated();raf=requestAnimationFrame(tick)}
 function drawAnimated(){const d=$('drawing');d.innerHTML='';if($('grid').checked)d.appendChild(el('rect',{x:-10000,y:-10000,width:20000,height:20000,fill:'url(#gridpat)'}));gears.forEach(g=>{let group=el('g',{transform:'translate('+g.x+' '+g.y+') rotate('+g.phase+')'});geom(g).forEach((poly,i)=>group.appendChild(el('path',{d:poly.map((q,j)=>(j?'L':'M')+q[0]+' '+q[1]).join(' ')+' Z',fill:i===0?'#a9c5ce':'none','fill-rule':'evenodd',stroke:'#617c90','stroke-width':'.8'})));d.appendChild(group)})}
 $('play').onclick=togglePlay;$('playTop').onclick=togglePlay;$('reverse').onclick=()=>reverse*=-1;$('rpm').oninput=e=>{$('rpmv').textContent=e.target.value;summary()};
