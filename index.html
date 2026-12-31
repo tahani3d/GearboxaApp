@@ -19,8 +19,8 @@ let gears=[],selected=1,playing=false,reverse=1,last=0,raf=0,zoom=1,drag=null,un
 const defaults=()=>({id:1,name:'Driver Gear',type:'spur',teeth:20,module:2,pressure:20,backlash:.15,bore:6,thickness:8,x:0,y:0,parent:null,connection:'free',angle:0,phase:0,spokes:'none',spokeCount:6,spokeSize:7,keyway:0});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),fmt=v=>Number(v||0).toFixed(2),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function pitch(g){return g.type==='rack'?g.module*Math.PI*g.teeth:g.module*g.teeth}
-function outer(g){return g.type==='rack'?g.module*2.25:g.module*(g.teeth+2)}
-function root(g){return g.type==='rack'?g.module*1.25:g.module*Math.max(0,g.teeth-2.5)}
+function outer(g){return g.type==='rack'?g.module*2.25:g.type==='ring'?g.module*(g.teeth+2.5):g.module*(g.teeth+2)}
+function root(g){return g.type==='rack'?g.module*1.25:g.type==='ring'?g.module*Math.max(0,g.teeth-2):g.module*Math.max(0,g.teeth-2.5)}
 function base(g){return g.type==='rack'?0:pitch(g)*Math.cos(g.pressure*rad)}
 function inv(a){return Math.tan(a)-a}
 function polar(r,a){return [r*Math.cos(a),r*Math.sin(a)]}
@@ -55,7 +55,7 @@ function geom(g){
  }
  const rp=g.module*g.teeth/2,rout=rp+1.25*g.module;
  const out=circlePts(rout,192),inner=involutePoints({...g,type:'spur',module:g.module,teeth:g.teeth,backlash:g.backlash}).map(q=>{let r=Math.hypot(q[0],q[1]),ang=Math.atan2(q[1],q[0]);return polar(2*rp-r,ang)});
- inner.reverse();const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));return p;
+ inner.reverse();const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));if(g.spokes==='holes'){for(let i=0;i<clamp(g.spokeCount,3,16);i++){let a=i*2*Math.PI/clamp(g.spokeCount,3,16),r=pitch(g)*.23;p.push(circlePts(g.spokeSize/2,48,true).map(q=>[q[0]+r*Math.cos(a),q[1]+r*Math.sin(a)]));}}return p;
 }
 function circlePts(r,n,reverse){let p=[];for(let i=0;i<n;i++){let a=2*Math.PI*i/n;p.push([r*Math.cos(a),r*Math.sin(a)]);}return reverse?p.reverse():p}
 function centerDistance(a,b){if(a.type==='rack'||b.type==='rack')return (pitch(a)+pitch(b))/2;if(a.type==='ring'||b.type==='ring')return Math.abs(pitch(a)-pitch(b))/2;return (pitch(a)+pitch(b))/2}
