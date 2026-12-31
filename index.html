@@ -53,8 +53,8 @@ function geom(g){
   if(g.keyway>0&&g.bore>0){let r=g.bore/2,w=g.keyway,h=Math.max(w*.65,1);p.push([[-w/2,-Math.sqrt(Math.max(0,r*r-w*w/4))],[w/2,-Math.sqrt(Math.max(0,r*r-w*w/4))],[w/2,-Math.sqrt(Math.max(0,r*r-w*w/4))-h],[-w/2,-Math.sqrt(Math.max(0,r*r-w*w/4))-h]]);}
   return p;
  }
- const rout=(g.module*(g.teeth+2.5))/2,ringInner=(g.module*(g.teeth-2))/2;
- const out=circlePts(rout,160),inner=involutePoints({...g,type:'spur',module:g.module,teeth:g.teeth,backlash:g.backlash});
+ const rp=g.module*g.teeth/2,rout=rp+1.25*g.module;
+ const out=circlePts(rout,192),inner=involutePoints({...g,type:'spur',module:g.module,teeth:g.teeth,backlash:g.backlash}).map(q=>{let r=Math.hypot(q[0],q[1]),ang=Math.atan2(q[1],q[0]);return polar(2*rp-r,ang)});
  inner.reverse();const p=[out,inner];if(g.bore>0)p.push(circlePts(g.bore/2,64,true));return p;
 }
 function circlePts(r,n,reverse){let p=[];for(let i=0;i<n;i++){let a=2*Math.PI*i/n;p.push([r*Math.cos(a),r*Math.sin(a)]);}return reverse?p.reverse():p}
